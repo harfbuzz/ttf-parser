@@ -122,6 +122,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   reading. `mapCount` is a raw `u32` and the index is scaled by the entry size.
 - (`COLR`) Variation delta indices are added with overflow checking. A `varIndexBase` near
   `u32::MAX` aborted in debug and wrapped to an unrelated delta index in release.
+- (`HVAR`/`VVAR`/`MVAR`/`GDEF`/`COLR`/`CFF2`) Item variation store row lengths and region
+  record indices are computed with overflow checking. Both were done in `u16` over raw font
+  counts, so a `regionIndexCount` plus `wordDeltaCount` past 65535, or a `regionIndexes` entry
+  whose product with `axisCount` passed it, aborted in debug and in release read a delta from
+  the wrong row or scaled it by an unrelated region.
+  Thanks to [suraiya-ctrl](https://github.com/suraiya-ctrl).
 - (`CFF`) Glyph outlines are transformed by the font matrix. Fonts with a non-default
   `FontMatrix` were outlined at the wrong scale.
   Thanks to [tbodt](https://github.com/tbodt).
