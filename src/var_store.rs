@@ -94,12 +94,17 @@ impl<'a> ItemVariationStore<'a> {
         // From the spec: The length of the data for each row, in bytes, is
         // regionIndexCount + (wordDeltaCount & WORD_DELTA_COUNT_MASK)
         // if the LONG_WORDS flag is not set, or 2 x that amount if the flag is set.
-        let mut delta_set_len = word_delta_count + region_index_count;
+        //
+        // Both counts are raw u16 values and a row is allowed to be longer than u16 can
+        // hold, so the length is accumulated as usize. In u16 it overflowed: an abort in
+        // debug, and in release a wrapped, shorter length that then landed on the wrong
+        // row. ~keep
+        let mut delta_set_len = usize::from(word_delta_count) + usize::from(region_index_count);
         if has_long_words {
             delta_set_len *= 2;
         }
 
-        s.advance(usize::from(inner_index).checked_mul(usize::from(delta_set_len))?);
+        s.advance(usize::from(inner_index).checked_mul(delta_set_len)?);
 
         let mut delta = 0.0;
         let mut i = 0;
@@ -141,7 +146,18 @@ impl<'a> VariationRegionList<'a> {
     pub(crate) fn evaluate_region(&self, index: u16, coordinates: &[NormalizedCoordinate]) -> f32 {
         let mut v = 1.0;
         for (i, coord) in coordinates.iter().enumerate() {
-            let region = match self.regions.get(index * self.axis_count + i as u16) {
+            // `index` is a region index read straight from the font and `axis_count` is
+            // the region list header's own value, so nothing bounds their product: in u16
+            // it overflowed, aborting in debug and wrapping onto an unrelated region in
+            // release, which applied a delta that an out-of-range index should have
+            // dropped. The region list holds at most u16::MAX records, so an index past
+            // that is out of bounds either way. ~keep
+            let record_index = usize::from(index)
+                .checked_mul(usize::from(self.axis_count))
+                .and_then(|n| n.checked_add(i))
+                .and_then(|n| u16::try_from(n).ok());
+
+            let region = match record_index.and_then(|n| self.regions.get(n)) {
                 Some(r) => r,
                 None => return 0.0,
             };

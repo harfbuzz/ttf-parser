@@ -15,6 +15,8 @@
 #[rustfmt::skip] mod gvar;
 #[rustfmt::skip] mod head;
 #[rustfmt::skip] mod hmtx;
+#[cfg(feature = "variable-fonts")]
+#[rustfmt::skip] mod hvar;
 #[rustfmt::skip] mod loca;
 #[rustfmt::skip] mod maxp;
 #[rustfmt::skip] mod panose;
